@@ -1,0 +1,8 @@
+Package prepared from the user-uploaded RevenuePilot-AI project snapshot on 2026-12-14.
+
+Included: application source, custom rich-text component, product catalogue, explicitly (Demo)-labelled sample prospects, dependency manifest and deployment docs.
+Excluded: .env (not present in upload), API credentials, .venv/venv, __pycache__, backup directories and *_backup.py files, generated outputs/reports/presentations, provider event logs and local demo-email identity file.
+
+Code changes for hosting: llm_provider.py reads normal environment/.env values first, then Streamlit Community Cloud st.secrets; app.py can prefill demo email identity from Streamlit secrets; LLM Provider Control instructions explain hosted secrets. config.py no longer hard-fails the app if Gemini is not configured because Gemini is an optional last fallback.
+
+No live API calls, GitHub push, or Streamlit Cloud deployment were performed.

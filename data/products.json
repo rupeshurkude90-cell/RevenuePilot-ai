@@ -1,0 +1,27 @@
+{
+  "product_id": "RP001",
+  "product_name": "Cloud Infrastructure Management Solution",
+  "category": "Cloud Infrastructure",
+  "description": "Enterprise solution for managing, monitoring and optimising cloud infrastructure.",
+  "target_industries": [
+    "Information Technology",
+    "Banking",
+    "Healthcare",
+    "Manufacturing",
+    "Telecommunications"
+  ],
+  "target_company_size": [
+    "Mid-sized",
+    "Large Enterprise"
+  ],
+  "key_benefits": [
+    "Infrastructure visibility",
+    "Centralised monitoring",
+    "Operational efficiency",
+    "Infrastructure optimisation"
+  ],
+  "target_locations": [
+    "Pune",
+    "Mumbai"
+  ]
+}

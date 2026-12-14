@@ -1,0 +1,9 @@
+{
+  "provider_order": [
+    "groq",
+    "openrouter",
+    "gemini",
+    "ollama"
+  ],
+  "ollama_enabled": false
+}

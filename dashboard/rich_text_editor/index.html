@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 0; background: transparent; color: #eaf3ff; font-family: Inter, system-ui, Arial, sans-serif; }
+  .editor-shell { width: 100%; border: 1px solid #315477; border-radius: 12px; overflow: visible; background: #0d1d33; }
+  .editor-top { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-bottom:1px solid #29425f; background:linear-gradient(90deg,rgba(15,65,100,.65),rgba(54,43,112,.55)); border-radius:12px 12px 0 0; }
+  .format-trigger { border:1px solid #4c83bd; border-radius:8px; padding:6px 11px; color:#f2f7ff; background:#153c60; cursor:pointer; font-size:13px; font-weight:650; }
+  .format-trigger:focus-visible, .tool:focus-visible, .editor:focus-visible { outline:2px solid #40d5ed; outline-offset:2px; }
+  .hint { color:#9cb5d1; font-size:11px; }
+  .format-popup { display:none; padding:8px 10px; gap:7px; align-items:center; flex-wrap:wrap; border-bottom:1px solid #29425f; background:#122945; }
+  .format-popup.open { display:flex; }
+  .tool { min-width:34px; height:30px; border:1px solid #496887; border-radius:7px; color:#eff7ff; background:#1a3859; cursor:pointer; font-size:13px; }
+  .tool:hover, .format-trigger:hover { background:#24517c; }
+  .tool.bold { font-weight:800; }
+  .tool.italic { font-style:italic; }
+  .tool.underline { text-decoration:underline; }
+  .color-wrap { display:flex; align-items:center; gap:5px; color:#c6d8ed; font-size:12px; padding:0 4px; }
+  input[type=color] { width:30px; height:28px; border:0; padding:0; background:transparent; cursor:pointer; }
+  select { min-height:30px; border:1px solid #496887; border-radius:7px; padding:4px 7px; color:#eff7ff; background:#1a3859; }
+  .editor { min-height:140px; width:100%; padding:13px 15px; overflow-wrap:anywhere; outline:none; color:#eef5ff; background:#0a192c; font-size:14px; line-height:1.6; border-radius:0 0 12px 12px; }
+  .editor:empty:before { content:attr(data-placeholder); color:#849bb6; pointer-events:none; }
+  .editor p { margin:0 0 9px; }
+  .editor ul, .editor ol { padding-left:24px; }
+  .editor a { color:#62d9f4; text-decoration:underline; }
+  .editor-footer { padding:5px 11px; color:#8fa8c4; font-size:10px; background:#0d1d33; border-top:1px solid #223b57; border-radius:0 0 12px 12px; }
+</style>
+</head>
+<body>
+<div class="editor-shell" id="rp-editor-shell">
+  <div class="editor-top">
+    <button class="format-trigger" id="rp-format-trigger" type="button" aria-expanded="false" aria-controls="rp-format-popup">Aa&nbsp; Format text</button>
+    <span class="hint">Select text, then apply formatting</span>
+  </div>
+  <div class="format-popup" id="rp-format-popup" role="toolbar" aria-label="Text formatting">
+    <button class="tool bold" type="button" data-command="bold" title="Bold">B</button>
+    <button class="tool italic" type="button" data-command="italic" title="Italic">I</button>
+    <button class="tool underline" type="button" data-command="underline" title="Underline">U</button>
+    <label class="color-wrap">Text colour <input id="rp-text-color" type="color" value="#40d5ed" aria-label="Text colour"></label>
+    <select id="rp-font-size" aria-label="Text size">
+      <option value="3">Normal</option><option value="4">Large</option><option value="5">Larger</option><option value="2">Small</option>
+    </select>
+    <select id="rp-font-family" aria-label="Font style">
+      <option value="Arial">Arial</option><option value="Georgia">Georgia</option><option value="Verdana">Verdana</option><option value="Tahoma">Tahoma</option><option value="Trebuchet MS">Trebuchet</option><option value="Times New Roman">Times</option><option value="Courier New">Courier</option>
+    </select>
+    <button class="tool" id="rp-clear-format" type="button" title="Clear formatting">Tx</button>
+  </div>
+  <div class="editor" id="rp-editor" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Write or edit your message here..."></div>
+  <div class="editor-footer">Use Bold, Italic, Underline, colour, size and font style. Formatting is retained in saved drafts and HTML email exports.</div>
+</div>
+<script>
+(function () {
+  const shell = document.getElementById('rp-editor-shell');
+  const editor = document.getElementById('rp-editor');
+  const popup = document.getElementById('rp-format-popup');
+  const trigger = document.getElementById('rp-format-trigger');
+  const color = document.getElementById('rp-text-color');
+  const size = document.getElementById('rp-font-size');
+  const family = document.getElementById('rp-font-family');
+  let savedRange = null;
+  let debounce = null;
+  let lastValue = '';
+  let componentKey = '';
+
+  function post(type, payload) {
+    window.parent.postMessage(Object.assign({isStreamlitMessage:true, type:type}, payload || {}), '*');
+  }
+  function captureRange() {
+    const selection = window.getSelection();
+    if (selection && selection.rangeCount) {
+      const range = selection.getRangeAt(0);
+      if (editor.contains(range.commonAncestorContainer)) savedRange = range.cloneRange();
+    }
+  }
+  function restoreRange() {
+    if (!savedRange) return;
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(savedRange);
+  }
+  function componentValue() {
+    return {html: editor.innerHTML, text: editor.innerText || editor.textContent || ''};
+  }
+  function sendValue() {
+    const value = componentValue();
+    const serialised = JSON.stringify(value);
+    if (serialised === lastValue) return;
+    lastValue = serialised;
+    post('streamlit:setComponentValue', {value:value, dataType:'json'});
+  }
+  function scheduleSend() {
+    clearTimeout(debounce);
+    debounce = setTimeout(sendValue, 650);
+  }
+  function runCommand(command, value) {
+    editor.focus();
+    restoreRange();
+    document.execCommand(command, false, value || null);
+    captureRange();
+    scheduleSend();
+  }
+  document.querySelectorAll('[data-command]').forEach(button => {
+    button.addEventListener('mousedown', event => event.preventDefault());
+    button.addEventListener('click', () => runCommand(button.dataset.command));
+  });
+  trigger.addEventListener('click', () => {
+    const open = popup.classList.toggle('open');
+    trigger.setAttribute('aria-expanded', String(open));
+  });
+  color.addEventListener('mousedown', captureRange);
+  color.addEventListener('input', () => runCommand('foreColor', color.value));
+  size.addEventListener('mousedown', captureRange);
+  size.addEventListener('change', () => runCommand('fontSize', size.value));
+  family.addEventListener('mousedown', captureRange);
+  family.addEventListener('change', () => runCommand('fontName', family.value));
+  document.getElementById('rp-clear-format').addEventListener('mousedown', event => event.preventDefault());
+  document.getElementById('rp-clear-format').addEventListener('click', () => runCommand('removeFormat'));
+  editor.addEventListener('mouseup', captureRange);
+  editor.addEventListener('keyup', captureRange);
+  editor.addEventListener('input', scheduleSend);
+  editor.addEventListener('blur', () => { captureRange(); sendValue(); });
+  document.addEventListener('selectionchange', captureRange);
+
+  window.addEventListener('message', event => {
+    const data = event.data || {};
+    if (data.type !== 'streamlit:render') return;
+    const args = data.args || {};
+    const incoming = args.value || '<p></p>';
+    componentKey = args.editor_id || componentKey;
+    if (document.activeElement !== editor && incoming !== editor.innerHTML) {
+      editor.innerHTML = incoming;
+      lastValue = JSON.stringify(componentValue());
+    }
+    const height = Number(args.height || 220);
+    editor.style.minHeight = Math.max(120, height) + 'px';
+    post('streamlit:setFrameHeight', {height:shell.offsetHeight + 2});
+  });
+  post('streamlit:componentReady', {apiVersion:1});
+  post('streamlit:setFrameHeight', {height:shell.offsetHeight + 2});
+})();
+</script>
+</body>
+</html>
